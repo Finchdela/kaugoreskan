@@ -538,6 +538,30 @@ function renderLoop(now) {
   requestAnimationFrame(renderLoop);
 }
 
+function pickRecordingFormat() {
+  if (typeof MediaRecorder?.isTypeSupported !== 'function') {
+    return { mimeType: '', ext: 'mp4', label: 'MP4' };
+  }
+
+  const candidates = [
+    { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', label: 'MP4' },
+    { mimeType: 'video/mp4;codecs=h264,aac', ext: 'mp4', label: 'MP4' },
+    { mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4', label: 'MP4' },
+    { mimeType: 'video/mp4;codecs=avc1', ext: 'mp4', label: 'MP4' },
+    { mimeType: 'video/mp4', ext: 'mp4', label: 'MP4' },
+    { mimeType: 'video/webm;codecs=vp9,opus', ext: 'webm', label: 'WEBM' },
+    { mimeType: 'video/webm;codecs=vp8,opus', ext: 'webm', label: 'WEBM' },
+    { mimeType: 'video/webm', ext: 'webm', label: 'WEBM' },
+  ];
+
+  for (const item of candidates) {
+    if (MediaRecorder.isTypeSupported(item.mimeType)) {
+      return item;
+    }
+  }
+  return { mimeType: '', ext: 'mp4', label: 'MP4' };
+}
+
 async function toggleRecording() {
   if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
     state.mediaRecorder.stop();
@@ -568,12 +592,22 @@ async function toggleRecording() {
     ...(audioStream ? audioStream.getAudioTracks() : []),
   ]);
 
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-    ? 'video/webm;codecs=vp9,opus'
-    : 'video/webm';
+  let format = pickRecordingFormat();
+  let recorder;
+  try {
+    const options = { videoBitsPerSecond: 4_000_000 };
+    if (format.mimeType) options.mimeType = format.mimeType;
+    recorder = new MediaRecorder(combinedStream, options);
+  } catch {
+    format = { mimeType: '', ext: 'mp4', label: 'VIDEO' };
+    recorder = new MediaRecorder(combinedStream);
+  }
+
+  const actualMime = recorder.mimeType || format.mimeType || 'video/mp4';
+  const ext = actualMime.includes('mp4') ? 'mp4' : actualMime.includes('webm') ? 'webm' : format.ext;
+  const label = ext.toUpperCase();
 
   state.recordedChunks = [];
-  const recorder = new MediaRecorder(combinedStream, { mimeType });
 
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) {
@@ -587,17 +621,20 @@ async function toggleRecording() {
     recordBtn.classList.remove('recording');
     recordBtn.textContent = '● Rekam Video';
 
-    const blob = new Blob(state.recordedChunks, { type: 'video/webm' });
+    const blob = new Blob(state.recordedChunks, { type: actualMime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    a.style.display = 'none';
     a.href = url;
-    a.download = `kaugoreskan-${Date.now()}.webm`;
+    a.download = `kaugoreskan-${Date.now()}.${ext}`;
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
   state.mediaRecorder = recorder;
-  recorder.start(200);
+  recorder.start(250);
   state.recStartTime = Date.now();
   recordingIndicator.classList.remove('hidden');
   recordBtn.classList.add('recording');
@@ -607,7 +644,7 @@ async function toggleRecording() {
     const elapsedSec = Math.floor((Date.now() - state.recStartTime) / 1000);
     const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
     const ss = String(elapsedSec % 60).padStart(2, '0');
-    recTimer.textContent = `REC ${mm}:${ss}`;
+    recTimer.textContent = `REC ${label} ${mm}:${ss}`;
   }, 300);
 }
 
