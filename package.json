@@ -1,0 +1,9 @@
+{
+  "name": "kaugoreskan-handgesturefx",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web app efek isyarat tangan real-time untuk trend TikTok Kau Goreskan & Kamera IP",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

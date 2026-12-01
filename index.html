@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HandGestureFX — Kamera IP &amp; Efek Isyarat Tangan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>HandGestureFX</h1>
+          <p class="subtitle">Kamera IP &amp; Efek Isyarat Tangan Real-Time</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="modelStatusBadge" class="status-pill status-loading">Memuat AI Tangan...</span>
+        <button id="togglePanelBtn" class="btn btn-ghost" type="button">Panel Kontrol</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-column">
+        <div id="stageWrapper" class="stage-wrapper ratio-9-16">
+          <canvas id="stageCanvas" width="720" height="1280"></canvas>
+
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon">📷</div>
+            <h2>Kamera Belum Aktif</h2>
+            <p>Pilih <strong>Webcam / DroidCam</strong> atau masukkan URL <strong>Kamera IP</strong> di panel kanan untuk mulai.</p>
+            <button id="quickStartCamBtn" class="btn btn-primary" type="button">Aktifkan Kamera Sekarang</button>
+          </div>
+
+          <div class="hud-top">
+            <div id="gestureBadge" class="hud-badge">
+              <span id="gestureEmoji">✋</span>
+              <span id="gestureLabel">Siap mendeteksi tangan</span>
+            </div>
+            <div id="fpsBadge" class="hud-badge hud-mono">0 FPS</div>
+          </div>
+
+          <div id="recordingIndicator" class="rec-indicator hidden">
+            <span class="rec-dot"></span>
+            <span id="recTimer">REC 00:00</span>
+          </div>
+        </div>
+
+        <div class="stage-toolbar">
+          <button id="musicBtn" class="btn btn-chip" type="button">🎵 Lagu Trend: OFF</button>
+          <button id="bannerBtn" class="btn btn-chip active" type="button">Banner Emoji: ON</button>
+          <button id="ratioBtn" class="btn btn-chip" type="button" title="Ubah Rasio TikTok 9:16 atau 16:9">Rasio: 9:16 (TikTok)</button>
+          <button id="mirrorBtn" class="btn btn-chip active" type="button">Mirror: ON</button>
+          <button id="skeletonBtn" class="btn btn-chip" type="button">Kerangka Jari: OFF</button>
+          <button id="soundBtn" class="btn btn-chip active" type="button">Suara Efek: ON</button>
+          <button id="recordBtn" class="btn btn-danger" type="button">● Rekam Video</button>
+          <button id="snapshotBtn" class="btn btn-chip" type="button">📸 Foto</button>
+          <button id="fullscreenBtn" class="btn btn-chip" type="button">⛶ Fullscreen</button>
+        </div>
+      </section>
+
+      <aside id="controlPanel" class="control-panel">
+        <section class="card">
+          <h2 class="card-title">1. Sumber Kamera</h2>
+          <div class="tab-group">
+            <button id="tabWebcam" class="tab-btn active" type="button">Webcam / DroidCam</button>
+            <button id="tabIpCam" class="tab-btn" type="button">Kamera IP (URL)</button>
+          </div>
+
+          <div id="webcamPane" class="tab-pane active">
+            <label class="field-label" for="cameraSelect">Pilih Perangkat Kamera</label>
+            <div class="row-gap">
+              <select id="cameraSelect" class="input"></select>
+              <button id="refreshCamBtn" class="btn btn-ghost" type="button" title="Muat ulang daftar kamera">↻</button>
+            </div>
+            <div class="row-gap mt-sm">
+              <button id="startWebcamBtn" class="btn btn-primary full" type="button">Mulai Webcam</button>
+              <button id="flipCameraBtn" class="btn btn-ghost" type="button" title="Ganti kamera depan/belakang di HP">🔄</button>
+              <button id="stopCamBtn" class="btn btn-ghost" type="button">Stop</button>
+            </div>
+            <p class="hint">Tips: Untuk pakai kamera HP via kabel/Wi-Fi tanpa delay, instal <strong>DroidCam</strong> atau <strong>Iriun Webcam</strong> di HP &amp; PC lalu pilih di dropdown atas.</p>
+          </div>
+
+          <div id="ipCamPane" class="tab-pane">
+            <label class="field-label" for="ipCamUrl">URL Stream Kamera IP</label>
+            <input id="ipCamUrl" class="input" type="url" placeholder="http://192.168.1.10:8080/video" />
+
+            <label class="checkbox-row mt-sm">
+              <input id="useProxyCheckbox" type="checkbox" checked />
+              <span>Gunakan Proxy Lokal (atasi error CORS browser)</span>
+            </label>
+
+            <div class="row-gap mt-sm">
+              <button id="startIpCamBtn" class="btn btn-primary full" type="button">Hubungkan IP Cam</button>
+              <button id="stopIpCamBtn" class="btn btn-ghost" type="button">Stop</button>
+            </div>
+            <p id="ipCamHttpsNotice" class="error-box hidden">
+              Mode online (HTTPS): stream kamera IP lokal (<code>http://192.168.x.x</code>) tidak bisa diakses dari server publik. Di HP, langsung buka tab <strong>Webcam / DroidCam</strong> untuk memakai kamera HP.
+            </p>
+            <p class="hint">
+              Pakai aplikasi <strong>IP Webcam</strong> (Android): buka app &rarr; klik <em>Start server</em> &rarr; masukkan alamatnya + <code>/video</code> (atau <code>/shot.jpg</code> jika stream lambat). Pastikan HP &amp; laptop di Wi-Fi yang sama.
+            </p>
+          </div>
+
+          <p id="cameraError" class="error-box hidden"></p>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">2. Mode Efek &amp; Musik</h2>
+          <label class="field-label" for="modeSelect">Pilih Mode Isyarat</label>
+          <select id="modeSelect" class="input">
+            <option value="trend" selected>Trend "Kau Goreskan" (👎👎 ☝️☝️ 🫶 🤘🤘 🤏🤏)</option>
+            <option value="free">Efek Bebas (Magic Circle, Black Hole, Domain)</option>
+          </select>
+
+          <div id="freeModeOptions" class="hidden">
+            <label class="field-label mt-sm" for="themeSelect">Tema Warna Neon</label>
+            <select id="themeSelect" class="input">
+              <option value="cyan">Cyber Cyan &amp; Biru</option>
+              <option value="violet">Infinite Violet (Gojo)</option>
+              <option value="crimson">Crimson Shrine (Sukuna)</option>
+              <option value="gold">Mystic Gold (Dr. Strange)</option>
+              <option value="emerald">Emerald Matrix</option>
+            </select>
+
+            <label class="field-label mt-sm" for="customTextInput">Teks Efek Utama (Domain)</label>
+            <input id="customTextInput" class="input" type="text" value="DOMAIN EXPANSION" maxlength="32" />
+          </div>
+
+          <div class="row-gap mt-sm">
+            <label class="file-label full">
+              <span>🎵 Ganti Musik (MP3 / MP4)</span>
+              <input id="customAudioInput" type="file" accept="audio/*,video/*" />
+            </label>
+            <button id="resetAudioBtn" class="btn btn-ghost btn-mini" type="button">Default</button>
+          </div>
+          <p class="hint">Audio bawaan diambil dari video contoh. Aktifkan <strong>🎵 Lagu Trend</strong> di bawah layar saat mulai merekam.</p>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">3. Daftar Isyarat &amp; Custom Media</h2>
+          <p class="hint mb-sm">Tunjukkan pose tangan di depan kamera, atau unggah gambar/GIF/video custom untuk tiap isyarat.</p>
+
+          <div id="gestureList" class="gesture-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Hidden media sources -->
+  <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+  <img id="ipCamImg" alt="IP Camera Stream" crossorigin="anonymous" class="hidden" />
+  <video id="bgMusicPlayer" src="./media/kaugoreskan.mp4" playsinline loop class="hidden"></video>
+  <canvas id="captureCanvas" class="hidden"></canvas>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
